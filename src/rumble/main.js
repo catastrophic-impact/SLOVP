@@ -168,7 +168,7 @@ const browseUrl = (key) => key === 'home' ? 'https://rumble.com/' : key === 'liv
 handle('browse', async (_e, key, page = 1) => {
   const base = browseUrl(key);
   if (!base) throw new Error('Unknown page.');
-  const r = await fetcher.get(page > 1 ? `${base}?page=${page}` : base, { scroll: key === 'home' });
+  const r = await fetcher.get(page > 1 ? `${base}?page=${page}` : base, { home: key === 'home', scroll: key === 'home' });
   return { videos: r.items.map((i) => toVideo(i)), done: key === 'home' || !r.next || !r.items.length };
 });
 // The category list (about 1600, most popular first) comes from rumble.com/browse; kept for a day.
@@ -189,21 +189,31 @@ handle('search', async (_e, q, page = 1) => {
 
 // ---- yt-dlp ------------------------------------------------------------------------------------------------
 // Rumble answers plain yt-dlp (its default connection fingerprint) with HTTP 403 on its embed API, but accepts a request that
-// looks like Chrome. yt-dlp's own `--impersonate chrome` does that; if a build lacks it, fall back to a plain call.
+// looks like Chrome. yt-dlp's own `--impersonate` does that; a build lacking it gets a clear error (no silent plain call).
 const IMPERSONATE = ['--impersonate', 'chrome'];
-function ytdlpRun(args, impersonate) {
+// If Rumble still answers 403 to the Chrome fingerprint (some networks/versions), the next targets are tried before giving up.
+const TARGETS = ['chrome', 'safari', 'firefox', 'edge'];
+const NO_IMPERSONATION = 'Chrome impersonation is not available in the yt-dlp in use (curl_cffi missing), so Rumble answers 403. Use the bundled yt-dlp: delete config/bin/yt-dlp and restart.';
+function ytdlpRun(args, target) {
   if (paused) return Promise.reject(new Error('Paused: another tab is active'));
   return new Promise((resolve, reject) => {
-    trackedExec(YTDLP(), ['-J', '--no-warnings', '--socket-timeout', '20', ...(impersonate ? IMPERSONATE : []), ...args], { maxBuffer: 256 * 1024 * 1024, timeout: 90000 }, (err, stdout, stderr) => {
+    trackedExec(YTDLP(), ['-J', '--no-warnings', '--socket-timeout', '20', '--impersonate', target, ...args], { maxBuffer: 256 * 1024 * 1024, timeout: 90000 }, (err, stdout, stderr) => {
       if (err) return reject(new Error((stderr || err.message).trim().split('\n').pop()));
       try { resolve(JSON.parse(stdout)); } catch (e) { reject(e); }
     });
   });
 }
 async function ytdlpOnce(args) {
-  if (paused) return Promise.reject(new Error('Paused: another tab is active'));
-  try { return await ytdlpRun(args, true); }
-  catch (e) { if (/impersonat|curl_cffi/i.test(e.message)) return ytdlpRun(args, false); throw e; }
+  let last;
+  for (const t of TARGETS) {
+    try { return await ytdlpRun(args, t); }
+    catch (e) {
+      last = e;
+      if (/impersonat|curl_cffi|no such option/i.test(e.message)) throw new Error(NO_IMPERSONATION + ' (' + e.message + ')');
+      if (!/403|forbidden/i.test(e.message)) throw e;
+    }
+  }
+  throw new Error(last.message + ' (tried ' + TARGETS.join(', ') + '; Rumble may be blocking this network)');
 }
 // Rumble rate-limits (HTTP 429): one retry after a pause, never more.
 async function ytdlp(args) {

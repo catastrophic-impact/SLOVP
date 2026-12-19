@@ -20,6 +20,24 @@ function sameTarget(a, b) {
   } catch { return false; }
 }
 
+// Rumble's homepage no longer has cards in its HTML: the page fetches /-api/homepage/layout, then one /-api/homepage/claim per section,
+// and only when a section scrolls into view (a hidden window never triggers that). So the same two calls are made from the page itself.
+const HOME_JS = `(async () => {
+  const post = (claim) => fetch('/-api/homepage/claim', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { claim } }) }).then((r) => r.ok ? r.json() : null).catch(() => null);
+  const L = await (await fetch('/-api/homepage/layout?stack=three_or_four', { credentials: 'include' })).json();
+  const secs = (L.data.sections || []).filter((s) => s.kind === 'mixed_content' && s.claim_check).slice(0, 12);
+  const out = [];
+  for (let i = 0; i < secs.length; i += 4) {
+    const got = await Promise.all(secs.slice(i, i + 4).map((s) => post(s.claim_check)));
+    for (const j of got) for (const it of (j && j.data && j.data.items) || []) {
+      if (it.object_type !== 'video' || it.is_short || !it.url) continue;
+      out.push({ url: it.url, title: it.title || '', thumb: it.thumb || '', duration: it.duration || null, views: it.views == null ? null : Number(it.views),
+        published: Date.parse(it.upload_date) || 0, channel: (it.by && (it.by.name || it.by.title)) || '', channelUrl: (it.by && it.by.url) || '', avatar: (it.by && it.by.thumb) || '' });
+    }
+  }
+  return out;
+})()`;
+
 function createFetcher() {
   let win = null, tail = Promise.resolve(), last = 0, idle = null, wired = false, gen = 0, suspended = false;
 
@@ -67,6 +85,9 @@ function createFetcher() {
         } else if (r.ready === 'complete' && ++emptyChecks >= 6) { res = r; break; } // loaded, still nothing: really empty
       }
       if (res) break;
+    }
+    if (opts.home && res && !res.items.length) {
+      try { res = { ...res, items: await wc.executeJavaScript(HOME_JS) }; } catch (e) { console.error('HOME_JS failed:', e.message); }
     }
     // Pages like Rumble's homepage load more cards as you scroll: scroll down until no new ones appear.
     if (opts.scroll && res && res.items.length) {

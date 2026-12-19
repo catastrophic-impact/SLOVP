@@ -1,4 +1,8 @@
 SLOVP changes
+v0.1.2
+- YouTube: channel pages show video dates again (approximate, like Home)
+- Rumble: no silent fallback to plain yt-dlp (it gets 403); tries Chrome, Safari, Firefox, Edge fingerprints and shows a clear error if impersonation is unavailable
+- Rumble: fixed empty Home (Rumble's new homepage loads its cards through an API), and missing thumbnails/channels on category and Live pages
 v0.1.1
 - Window re-lays out on maximize/fullscreen so the video grid fills it
 - Rumble: Rumble Home, Live Streams and Categories browsing; live streams play in MPV; channels include past live streams

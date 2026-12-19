@@ -1,6 +1,6 @@
 // Page extractor, run inside the hidden Rumble page (see fetcher.js). Returns the video cards on the page as plain data.
 // Three layers, most stable first, so a layout change degrades instead of breaking:
-//   1. <rum-video-thumbnail> (channel pages): everything is in attributes, no class names involved
+//   1. <rum-video-thumbnail> (channel pages) and <rum-card-video> (category/live pages): everything is in attributes, no class names involved
 //   2. article.video-item / li.video-listing-entry (search results): small, named classes
 //   3. generic: any link to a video page, with the card found by walking up until another video's link is reached
 exports.EXTRACT = `(() => {
@@ -20,6 +20,22 @@ exports.EXTRACT = `(() => {
     push({ url: el.getAttribute('url'), title: el.getAttribute('video-title'), thumb: real(el.getAttribute('src')), duration: Number(el.getAttribute('duration')) || null,
       views: views ? Number(views) : null, published: when(el.getAttribute('time')), channel: el.getAttribute('name') || '',
       channelUrl: clean(abs(el.getAttribute('creator-url') || '')), avatar: real(el.getAttribute('avatar')) });
+  }
+  for (const el of document.querySelectorAll('rum-card-video[url]')) {
+    const views = el.getAttribute('views');
+    push({ url: el.getAttribute('url'), title: el.getAttribute('video-title'), thumb: real(el.getAttribute('src')), duration: Number(el.getAttribute('duration')) || null,
+      views: views ? Number(views) : null, published: when(el.getAttribute('time')), channel: el.getAttribute('creator-name') || '',
+      channelUrl: clean(abs(el.getAttribute('creator-url') || '')), avatar: real(el.getAttribute('creator-thumb')) });
+  }
+  for (const card of document.querySelectorAll('.videostream.thumbnail__grid-item')) {
+    const a = card.querySelector('a.title__link, a.videostream__link');
+    if (!a) continue;
+    const by = card.querySelector('a.channel__link');
+    const views = card.querySelector('[data-views]');
+    push({ url: a.getAttribute('href'), title: txt(card.querySelector('.thumbnail__title')), thumb: real((card.querySelector('img.thumbnail__image') || {}).src),
+      duration: secs((txt(card.querySelector('.videostream__status--duration, .videostream__duration')))), views: views ? Number(views.dataset.views) : count((txt(card.querySelector('.videostream__number')))),
+      published: when(((card.querySelector('time[datetime]')) || {}).getAttribute?.('datetime')), channel: txt(card.querySelector('.channel__name')),
+      channelUrl: by ? clean(abs(by.getAttribute('href'))) : '', avatar: real((card.querySelector('img.channel__image') || {}).src) });
   }
   for (const card of document.querySelectorAll('article.video-item, li.video-listing-entry')) {
     const a = card.querySelector('a.video-item--a') || card.querySelector('a[href]');

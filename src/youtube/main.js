@@ -64,6 +64,7 @@ function mapEntry(e, fallbackChannel) {
     channel: e.channel || e.uploader || fallbackChannel?.name || '',
     channelUrl: e.channel_url || e.uploader_url || fallbackChannel?.url || '',
     thumb: thumb(e.id),
+    published: e.timestamp ? e.timestamp * 1000 : 0,
   };
 }
 
@@ -84,7 +85,7 @@ function saveChannel(input, result) {
 // First page (newest PAGE videos). Videos already loaded further back (infinite scroll) stay in the cache after a refresh.
 handle('channel', async (_e, input) => {
   const base = channelUrlFor(input);
-  const data = await ytdlp(['--flat-playlist', '--playlist-end', String(PAGE), `${base}/videos`]);
+  const data = await ytdlp(['--flat-playlist', '--extractor-args', 'youtubetab:approximate_date', '--playlist-end', String(PAGE), `${base}/videos`]);
   const avatar = (data.thumbnails || []).find((t) => /avatar/.test(t.id || ''))?.url || null;
   const channel = {
     name: data.channel || data.uploader || data.title,
@@ -103,7 +104,7 @@ handle('channel', async (_e, input) => {
 // Next page of older videos, appended to the cached list so scrolling back later is instant.
 handle('channel-more', async (_e, input, offset) => {
   const base = channelUrlFor(input);
-  const data = await ytdlp(['--flat-playlist', '--playlist-items', `${offset + 1}:${offset + PAGE}`, `${base}/videos`]);
+  const data = await ytdlp(['--flat-playlist', '--extractor-args', 'youtubetab:approximate_date', '--playlist-items', `${offset + 1}:${offset + PAGE}`, `${base}/videos`]);
   const old = cacheGet(chanKey(input))?.value;
   const channel = old?.channel || { name: data.channel || data.uploader || '', url: base };
   const ids = new Set((old?.videos || []).map((v) => v.id));
