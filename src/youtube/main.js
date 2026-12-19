@@ -25,11 +25,16 @@ module.exports = function register(ctx) {
   const trackedExec = (...a) => { const c = execFile(...a); active.add(c); c.on('close', () => active.delete(c)); return c; };
 const YTDLP = () => deps.ytdlp();
 
+// YouTube flags many VPN / shared / datacenter IPs and asks them to sign in. No setting of ours can lift that (every player client is
+// flagged too), so say what it is instead of showing yt-dlp's raw text.
+const BOT = /not a bot|confirm you.re not a bot/i;
+const BOT_MSG = 'YouTube is blocking this connection with a "confirm you\'re not a bot" check (common on VPNs and shared networks). Switch to another VPN server or turn the VPN off for YouTube, then try again.';
+const friendly = (m) => (BOT.test(m) ? BOT_MSG : m);
 function ytdlpOnce(args) {
   if (paused) return Promise.reject(new Error('Paused: another tab is active'));
   return new Promise((resolve, reject) => {
     trackedExec(YTDLP(), ['-J', '--no-warnings', '--socket-timeout', '20', ...args], { maxBuffer: 256 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err) return reject(new Error((stderr || err.message).trim().split('\n').pop()));
+      if (err) return reject(new Error(friendly((stderr || err.message).trim().split('\n').pop())));
       try { resolve(JSON.parse(stdout)); } catch (e) { reject(e); }
     });
   });
@@ -37,7 +42,7 @@ function ytdlpOnce(args) {
 // YouTube hiccups are common; one retry makes channel/video loads far less flaky.
 async function ytdlp(args) {
   try { return await ytdlpOnce(args); }
-  catch (e) { if (paused) throw e; await new Promise((r) => setTimeout(r, 800)); return ytdlpOnce(args); }
+  catch (e) { if (paused || e.message === BOT_MSG) throw e; await new Promise((r) => setTimeout(r, 800)); return ytdlpOnce(args); }
 }
 
 // On-disk cache (config/cache.json) so Home and channels show instantly; the UI refreshes in the background.
@@ -384,7 +389,7 @@ handle('play', async (e, { id, ids, height, audio }) => {
     child.stderr.on('data', onData); // keep draining so MPV never blocks on a full pipe
     child.on('error', (err) => finish({ ok: false, code: 'LAUNCH_FAILED', message: err.message }));
     child.on('exit', (code) => {
-      finish(code === 0 ? { ok: true } : { ok: false, code: 'MPV_ERROR', message: tail.trim().split('\n').slice(-3).join('\n') || `MPV exited with code ${code}` });
+      finish(code === 0 ? { ok: true } : { ok: false, code: 'MPV_ERROR', message: friendly(tail.trim().split('\n').slice(-3).join('\n')) || `MPV exited with code ${code}` });
       // Judge the session: sustained stalls, or many dropped frames relative to play time (esp. with software decoding).
       if (!audio && !queue && st.played >= 20 && level < 2) {
         const swHeavy = st.hw === 'no' && /vp9|av1|hevc/i.test(st.fmt);
@@ -449,7 +454,7 @@ handle('download', async (e, { id, title, kind, height, audioExt, format }) => {
     child.on('error', (err) => { downloading = false; resolve({ ok: false, message: err.message }); });
     child.on('exit', (code) => {
       downloading = false;
-      resolve(code === 0 ? { ok: true, file } : { ok: false, message: tail.trim().split('\n').slice(-3).join('\n') || `yt-dlp exited with code ${code}` });
+      resolve(code === 0 ? { ok: true, file } : { ok: false, message: friendly(tail.trim().split('\n').slice(-3).join('\n')) || `yt-dlp exited with code ${code}` });
     });
   });
 });

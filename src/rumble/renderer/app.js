@@ -119,7 +119,7 @@ const cardEl = (v) => h('div', { class: 'card', 'data-pub': v.published || 0, on
     v.short ? h('span', { class: 'dur short' }, 'Short') : (v.duration ? h('span', { class: 'dur' }, fmtDur(v.duration)) : null)),
   h('div', { class: 'ti' }, v.title),
   h('div', { class: 'meta' },
-    v.channel ? h('a', { onclick: (e) => { e.stopPropagation(); if (v.channelUrl) navigate({ type: 'channel', url: v.channelUrl }); } }, v.channel) : null,
+    v.channel ? h('a', { title: v.channel, onclick: (e) => { e.stopPropagation(); if (v.channelUrl) navigate({ type: 'channel', url: v.channelUrl }); } }, v.channel) : null,
     favStar(v.channel, v.channelUrl),
     h('span', {}, [v.views != null ? fmtViews(v.views) : '', v.published ? ago(v.published) : ''].filter(Boolean).join(' · '))));
 function renderGrid(videos) {

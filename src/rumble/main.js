@@ -183,7 +183,7 @@ handle('categories', async () => {
 
 // ---- Search (page n) ----
 handle('search', async (_e, q, page = 1) => {
-  const r = await fetcher.get(`https://rumble.com/search/video?q=${encodeURIComponent(q)}${page > 1 ? '&page=' + page : ''}`);
+  const r = await fetcher.get(`https://rumble.com/search/video?q=${encodeURIComponent(q)}&sort=date${page > 1 ? '&page=' + page : ''}`);
   return { videos: r.items.map((i) => toVideo(i)), done: !r.next || !r.items.length };
 });
 

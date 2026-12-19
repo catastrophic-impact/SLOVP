@@ -160,3 +160,6 @@ svg.ic.stroke { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejo
 .dialog input.txt:focus { border-color: var(--accent); }
 .dialog .pllist { max-height: 40vh; overflow-y: auto; }
 .card .dur.short { background: var(--accent); color: #fff; font-weight: 600; }
+/* Long channel names are cut with an ellipsis so the favorite star always stays on the same line */
+.card .meta a { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 28px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .favstar { flex: none; }

@@ -1,5 +1,8 @@
 SLOVP changes
 v0.1.3
+- Rumble: search results are sorted newest first
+- Long channel names are cut with an ellipsis so the favorite star always stays visible (both tabs)
+- YouTube: when a VPN/shared IP gets YouTube's "not a bot" check, the app says so plainly instead of showing yt-dlp's raw error
 - Rumble: fixed empty Home (Rumble's new homepage loads its cards through an API), and missing thumbnails/channels on category and Live pages
 v0.1.2
 - YouTube: channel pages show video dates again (approximate, like Home)
